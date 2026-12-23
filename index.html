@@ -3,61 +3,64 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Text origin lab: XLM-R and cross-entropy</title>
+<title>Full fine-tuning: text-classification concepts</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <h1>Text origin lab</h1>
-  <p>Human-written, AI-generated or AI-refined? Train and try an XLM-R based classifier in your browser.</p>
-  <nav>
-    <button data-tab="detect" aria-pressed="true">Detect</button>
-    <button data-tab="train" aria-pressed="false">Train</button>
-    <button data-tab="learn" aria-pressed="false">Learn</button>
-  </nav>
+  <h1>Full fine-tuning</h1>
+  <p>Follow how a sentence or longer passage becomes class probabilities, and how
+    backpropagation sends learning signals back through the model.</p>
 </header>
-<p id="status" role="status"></p>
 <main>
-  <section id="detect">
-    <p class="note">This app ships without a trained detector. Train a head on your own data first, or load your fine-tuned model. Scores are estimates, not proof of authorship, and shouldn't be used to accuse anyone.</p>
-    <label>Classifier
-      <select id="mode">
-        <option value="head">My browser-trained head</option>
-        <option value="full">My fine-tuned model on Hugging Face</option>
-      </select>
-    </label>
-    <label id="repo-row" hidden>Model ID <input id="repo" placeholder="your-name/xlmr-text-origin"></label>
-    <label>Saved head (head.json) <input id="head-file" type="file" accept=".json"></label>
-    <label>Text <textarea id="input" rows="8"></textarea></label>
-    <button id="detect-btn" class="primary">Classify</button>
-    <div id="result" aria-live="polite"></div>
-  </section>
-  <section id="train" hidden>
-    <p class="note">This trains only a new softmax head on a frozen encoder (linear probing), with cross-entropy. For full fine-tuning, use the Python script in <code>training/</code>. The first run downloads a model of a few hundred MB. Your texts stay in your browser.</p>
-    <label>Encoder <input id="backbone" value="Xenova/multilingual-e5-base"></label>
-    <label>CSV file <input id="csv" type="file" accept=".csv"></label>
-    <label>Or paste CSV: text,label,group_id (labels: human, ai_generated, ai_refined)
-      <textarea id="data" rows="8" placeholder="text,label,group_id"></textarea></label>
-    <button id="train-btn" class="primary">Train head</button>
-    <button id="save" hidden>Download head.json</button>
-    <svg viewBox="0 0 600 200" role="img" aria-label="Cross-entropy loss by epoch: training and validation">
-      <polyline id="train-line" class="train"/><polyline id="val-line" class="val"/>
-    </svg>
-    <p class="legend"><span class="t">Training loss</span> <span class="v">Validation loss (dashed)</span></p>
-    <pre id="report"></pre>
-  </section>
-  <section id="learn" hidden>
-    <h2>The pipeline</h2>
+  <section id="learn">
+    <h2>Forward pass: text to class probabilities</h2>
+    <p class="arrow-legend"><span>↓ Solid arrows: forward pass</span><span>↑ Dashed arrows: backpropagated gradients</span></p>
     <ol class="flow">
-      <li><b>Input text</b> <span></span></li>
-      <li><b>Tokenizer</b> <span>SentencePiece, up to 512 tokens</span></li>
-      <li><b>XLM-R encoder</b> <span>pretrained, fine-tuned</span></li>
-      <li><b>Pooled vector</b> <span>768 numbers</span></li>
-      <li><b>Classification head</b> <span>768 → 3 logits</span></li>
-      <li><b>Softmax</b> <span>3 probabilities</span></li>
-      <li><b>Cross-entropy</b> <span>−log p(true class)</span></li>
+      <li><b>Input text</b> <span>One sentence or a longer passage. Inputs are limited to 512 tokens here; longer text is truncated.</span></li>
+      <li><span class="forward-arrow" aria-hidden="true"></span><b>Tokenizer</b> <span>Splits text into tokens (often word pieces) and converts them to IDs the model can process.</span></li>
+      <li><span class="forward-arrow" aria-hidden="true"></span><b>Encoder</b> <span>A pretrained model such as XLM-R creates a contextual vector for each token. A base model uses 768 values per token.</span></li>
+      <li><span class="forward-arrow" aria-hidden="true"></span><span class="back-arrow" aria-hidden="true"></span><b>Pooling → text embedding</b> <span>Mean-pool the token vectors, then L2-normalize them to make one fixed-size vector for the input text.</span></li>
+      <li><span class="forward-arrow" aria-hidden="true"></span><span class="back-arrow" aria-hidden="true"></span><b>Classification head (linear)</b> <span>One learned affine layer: <code>z = Wv + b</code>. It maps the vector <code>v</code> to 3 raw class scores (logits), with no hidden layer in this example.</span></li>
+      <li><span class="forward-arrow" aria-hidden="true"></span><span class="back-arrow" aria-hidden="true"></span><b>Softmax (link function)</b> <span>Turns logits into probabilities that sum to 1. For logits [2, 1, 0], the probabilities are about 66.5%, 24.5% and 9.0%.</span></li>
+      <li><span class="forward-arrow" aria-hidden="true"></span><span class="back-arrow" aria-hidden="true"></span><b>Cross-entropy loss</b> <span>For the correct class, loss is <code>−ln(probability)</code>. It is lower when the correct class gets a higher probability.</span></li>
     </ol>
-    <p>In full fine-tuning, gradients of the loss flow back through the head and the encoder, and AdamW updates both.</p>
+    <p class="note">Dashed arrows show gradients flowing backward from the loss through softmax and the classification head, into the pooled vector and encoder. The encoder receives updates when it is being fine-tuned; token IDs and the original text are not changed.</p>
+    <figure class="pooling-demo">
+      <figcaption><b>How mean pooling combines token vectors</b> — average each vector dimension down the token rows, then normalize the resulting vector.</figcaption>
+      <div class="pooling-visual">
+        <div class="pooling-stage">
+          <table class="vector-matrix">
+            <caption>Token vectors (3 tokens × 4 dimensions)</caption>
+            <thead><tr><th scope="col">Token</th><th scope="col">d₁</th><th scope="col">d₂</th><th scope="col">d₃</th><th scope="col">d₄</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">t₁</th><td>0.20</td><td>−0.40</td><td>0.70</td><td>0.10</td></tr>
+              <tr><th scope="row">t₂</th><td>−0.30</td><td>0.60</td><td>0.10</td><td>−0.50</td></tr>
+              <tr><th scope="row">t₃</th><td>0.50</td><td>0.10</td><td>−0.20</td><td>0.40</td></tr>
+              <tr class="mean-row"><th scope="row">Mean</th><td>0.13</td><td>0.10</td><td>0.20</td><td>0.00</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <span class="pool-arrow" aria-hidden="true">→</span>
+        <div class="pooling-stage">
+          <b>Column-wise mean</b>
+          <div class="vector-values" role="img" aria-label="Mean vector: 0.133, 0.100, 0.200, 0.000">
+            <span>0.133</span><span>0.100</span><span>0.200</span><span>0.000</span>
+          </div>
+          <code>meanⱼ = (h₁ⱼ + h₂ⱼ + h₃ⱼ) / 3</code>
+        </div>
+        <span class="pool-arrow" aria-hidden="true">→</span>
+        <div class="pooling-stage">
+          <b>One normalized pooled vector</b>
+          <div class="vector-values pooled-values" role="img" aria-label="Normalized pooled vector: 0.512, 0.384, 0.768, 0.000">
+            <span>0.512</span><span>0.384</span><span>0.768</span><span>0.000</span>
+          </div>
+          <code>v = mean / ||mean||₂</code>
+        </div>
+      </div>
+      <p class="note">These are toy 4-dimensional vectors so the averaging is visible. A real base encoder can use 768 dimensions. The embedding code averages token vectors and then L2-normalizes the result.</p>
+    </figure>
+    <p class="note">This is a simplified mean-pooling plus linear-classifier example. The Python fine-tuning script uses Hugging Face's XLM-R sequence-classification model, whose built-in head is not represented exactly here.</p>
     <h2>Try cross-entropy</h2>
     <label>True label <select id="truth"><option value="0">Human-written</option><option value="1">AI-generated</option><option value="2" selected>AI-refined</option></select></label>
     <label class="slider">Human-written logit <input id="z0" type="range" min="-4" max="6" step="0.01"> <output id="zv0"></output></label>
@@ -68,6 +71,27 @@
     <p>Gradient (p − y): <span id="grad"></span></p>
     <button id="step">Take a step</button> <button id="reset">Reset</button>
     <p class="note">The step nudges logits to show the direction. Real training changes model weights.</p>
+    <h2>Terminology</h2>
+    <dl class="terms">
+      <dt><strong>Token embedding</strong></dt>
+      <dd>A vector for one token. After the encoder processes the whole input, each token's vector is contextual: it reflects the other tokens around it.</dd>
+      <dt><strong>Pooling</strong></dt>
+      <dd>A way to combine the sequence of token vectors into one fixed-size vector. This example uses their mean.</dd>
+      <dt><strong>Sentence/text embedding</strong></dt>
+      <dd>The pooled vector representing the input. “Sentence embedding” is common for one sentence; “text embedding” also covers longer passages.</dd>
+      <dt><strong>Classification head</strong></dt>
+      <dd>The learned layer that maps an embedding to class logits. Here it is one linear transformation from 768 values to 3 scores.</dd>
+      <dt><strong>Logit</strong></dt>
+      <dd>A raw class score before it is converted to a probability.</dd>
+      <dt><strong>Link function</strong></dt>
+      <dd>Softmax links the logits to class probabilities, which add up to 1.</dd>
+      <dt><strong>Cross-entropy</strong></dt>
+      <dd>A loss that measures how much probability the model assigned to the correct class.</dd>
+      <dt><strong>Backpropagation</strong></dt>
+      <dd>Computing gradients backward from the loss to determine how model parameters should change.</dd>
+      <dt><strong>Fine-tuning</strong></dt>
+      <dd>Further training a pretrained model on a task-specific dataset. Depending on the setup, this can update the encoder as well as the classification head.</dd>
+    </dl>
   </section>
 </main>
 <script type="module" src="js/app.js"></script>
