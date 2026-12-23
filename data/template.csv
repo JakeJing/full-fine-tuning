@@ -1,0 +1,4 @@
+text,label,group_id
+"Replace with a text a person wrote, with no AI help.",human,doc1
+"Replace with a text an AI wrote on the same topic.",ai_generated,doc1
+"Replace with the human text after an AI edited it.",ai_refined,doc1

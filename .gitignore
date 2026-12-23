@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+outputs/
+data/*.csv
+!data/template.csv

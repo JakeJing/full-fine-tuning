@@ -1,0 +1,26 @@
+:root { --bg:#fafaf8; --fg:#1d1d1b; --dim:#62625e; --card:#fff; --line:#ddddd6; --accent:#0f6e56; --warn:#993c1d; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg:#161615; --fg:#ececea; --dim:#a3a39e; --card:#20201e; --line:#3a3a36; --accent:#5dcaa5; --warn:#f0997b; } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0 auto; max-width: 720px; padding: 24px 16px; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, sans-serif; }
+h1 { margin: 0; font-size: 26px; } h2 { font-size: 18px; }
+header p, .note, .legend { color: var(--dim); font-size: 14px; }
+label { display: block; margin: 12px 0; }
+input:not([type=range]), textarea, select { display: block; width: 100%; margin-top: 4px; padding: 8px; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+button { padding: 8px 16px; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+button.primary, button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+button:disabled { opacity: .5; }
+#status { min-height: 1.6em; color: var(--warn); font-size: 14px; }
+.bar { display: grid; grid-template-columns: 130px 1fr 56px; gap: 8px; align-items: center; margin: 8px 0; font-size: 14px; }
+.bar div { height: 10px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.slider input { width: 100%; }
+svg { width: 100%; margin-top: 16px; border-bottom: 1px solid var(--line); }
+polyline { fill: none; stroke-width: 2; }
+.train { stroke: var(--accent); } .val { stroke: var(--warn); stroke-dasharray: 6 4; }
+.legend .t { color: var(--accent); } .legend .v { color: var(--warn); margin-left: 16px; }
+pre { overflow-x: auto; font-size: 13px; }
+.flow { padding: 0; list-style: none; }
+.flow li { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 22px; position: relative; text-align: center; }
+.flow li:not(:last-child)::after { content: "↓"; position: absolute; left: 50%; bottom: -24px; color: var(--dim); }
+.flow span { color: var(--dim); font-size: 14px; display: block; }

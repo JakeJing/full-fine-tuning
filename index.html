@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text origin lab: XLM-R and cross-entropy</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Text origin lab</h1>
+  <p>Human-written, AI-generated or AI-refined? Train and try an XLM-R based classifier in your browser.</p>
+  <nav>
+    <button data-tab="detect" aria-pressed="true">Detect</button>
+    <button data-tab="train" aria-pressed="false">Train</button>
+    <button data-tab="learn" aria-pressed="false">Learn</button>
+  </nav>
+</header>
+<p id="status" role="status"></p>
+<main>
+  <section id="detect">
+    <p class="note">This app ships without a trained detector. Train a head on your own data first, or load your fine-tuned model. Scores are estimates, not proof of authorship, and shouldn't be used to accuse anyone.</p>
+    <label>Classifier
+      <select id="mode">
+        <option value="head">My browser-trained head</option>
+        <option value="full">My fine-tuned model on Hugging Face</option>
+      </select>
+    </label>
+    <label id="repo-row" hidden>Model ID <input id="repo" placeholder="your-name/xlmr-text-origin"></label>
+    <label>Saved head (head.json) <input id="head-file" type="file" accept=".json"></label>
+    <label>Text <textarea id="input" rows="8"></textarea></label>
+    <button id="detect-btn" class="primary">Classify</button>
+    <div id="result" aria-live="polite"></div>
+  </section>
+  <section id="train" hidden>
+    <p class="note">This trains only a new softmax head on a frozen encoder (linear probing), with cross-entropy. For full fine-tuning, use the Python script in <code>training/</code>. The first run downloads a model of a few hundred MB. Your texts stay in your browser.</p>
+    <label>Encoder <input id="backbone" value="Xenova/multilingual-e5-base"></label>
+    <label>CSV file <input id="csv" type="file" accept=".csv"></label>
+    <label>Or paste CSV: text,label,group_id (labels: human, ai_generated, ai_refined)
+      <textarea id="data" rows="8" placeholder="text,label,group_id"></textarea></label>
+    <button id="train-btn" class="primary">Train head</button>
+    <button id="save" hidden>Download head.json</button>
+    <svg viewBox="0 0 600 200" role="img" aria-label="Cross-entropy loss by epoch: training and validation">
+      <polyline id="train-line" class="train"/><polyline id="val-line" class="val"/>
+    </svg>
+    <p class="legend"><span class="t">Training loss</span> <span class="v">Validation loss (dashed)</span></p>
+    <pre id="report"></pre>
+  </section>
+  <section id="learn" hidden>
+    <h2>The pipeline</h2>
+    <ol class="flow">
+      <li><b>Input text</b> <span></span></li>
+      <li><b>Tokenizer</b> <span>SentencePiece, up to 512 tokens</span></li>
+      <li><b>XLM-R encoder</b> <span>pretrained, fine-tuned</span></li>
+      <li><b>Pooled vector</b> <span>768 numbers</span></li>
+      <li><b>Classification head</b> <span>768 → 3 logits</span></li>
+      <li><b>Softmax</b> <span>3 probabilities</span></li>
+      <li><b>Cross-entropy</b> <span>−log p(true class)</span></li>
+    </ol>
+    <p>In full fine-tuning, gradients of the loss flow back through the head and the encoder, and AdamW updates both.</p>
+    <h2>Try cross-entropy</h2>
+    <label>True label <select id="truth"><option value="0">Human-written</option><option value="1">AI-generated</option><option value="2" selected>AI-refined</option></select></label>
+    <label class="slider">Human-written logit <input id="z0" type="range" min="-4" max="6" step="0.01"> <output id="zv0"></output></label>
+    <label class="slider">AI-generated logit <input id="z1" type="range" min="-4" max="6" step="0.01"> <output id="zv1"></output></label>
+    <label class="slider">AI-refined logit <input id="z2" type="range" min="-4" max="6" step="0.01"> <output id="zv2"></output></label>
+    <div id="probs"></div>
+    <p>Loss <strong id="loss"></strong></p>
+    <p>Gradient (p − y): <span id="grad"></span></p>
+    <button id="step">Take a step</button> <button id="reset">Reset</button>
+    <p class="note">The step nudges logits to show the direction. Real training changes model weights.</p>
+  </section>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
